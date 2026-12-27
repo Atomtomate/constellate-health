@@ -1,0 +1,26 @@
+.DS_Store
+Thumbs.db
+.env
+.claude/settings.local.json
+.claude/worktrees/
+# The owner's own data never enters this public repository: a store, an export, a scan.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.csv
+*.json
+*.jsonl
+*.xml
+*.pdf
+*.zip
+*.dump
+# Builds.
+.gradle/
+build/
+.kotlin/
+.idea/
+# Working files of a session.
+.work/
