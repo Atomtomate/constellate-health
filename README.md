@@ -68,11 +68,13 @@ rather than store them broken. Once:
 
 ```bash
 git clone https://github.com/Atomtomate/constellate-health.git ~/constellate-health
-cd ~/constellate-health/cli && ./gradlew installDist
+cd ~/constellate-health/cli && ./gradlew --no-daemon installDist
 mkdir -p ~/.local/bin && ln -sf ~/constellate-health/cli/build/install/supp/bin/supp ~/.local/bin/supp
 ```
 
-To update: `cd ~/constellate-health && git pull && cd cli && ./gradlew installDist`.
+To update: `cd ~/constellate-health && git pull && cd cli && ./gradlew --no-daemon installDist`.
+`--no-daemon`, and the Kotlin compiler running inside the build (`cli/gradle.properties`), leave
+nothing running in the server's memory once the build is done.
 How it is set up on the owner's server, and backed up, is asked of the operations session.
 
 ## Where things are
