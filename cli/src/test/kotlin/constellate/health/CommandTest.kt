@@ -80,6 +80,24 @@ class CommandTest {
     }
 
     @Test
+    fun `a store that cannot be opened is a one-line message`() {
+        val folder = dir.resolve("a-folder").toFile().apply { mkdir() }
+        val result = supp(mapOf("SUPP_DB" to folder.path), "/nonexistent", { today }).test("list")
+        assertEquals(1, result.statusCode)
+        assertTrue(result.stderr.startsWith("Cannot open the store"), result.stderr)
+        assertEquals(1, result.stderr.trimEnd().lines().size, result.stderr)
+    }
+
+    @Test
+    fun `garbled letters are refused before anything is stored`() {
+        val result = run("add", "Fisch\uFFFDl", "--dose", "1", "--when", "morning")
+        assertEquals(1, result.statusCode)
+        assertTrue(result.stderr.contains("not UTF-8"), result.stderr)
+        assertEquals("No supplements yet.\n", run("list", "--all").stdout)
+        assertEquals("Added #1: Inventiöl.\n", run("add", "Inventiöl", "--dose", "1", "--when", "früh").stdout)
+    }
+
+    @Test
     fun `correct changes a field and can empty one`() {
         run("add", "Inventium", "--dose", "1", "--when", "morning", "--form", "capsule")
         assertEquals("Corrected #1: Inventium.\n", run("correct", "1", "--dose", "2", "--form", "").stdout)
@@ -91,6 +109,7 @@ class CommandTest {
         fun place(vararg env: Pair<String, String>) = defaultStorePath(mapOf(*env), "/h")
         assertEquals(Path.of("/a/b.db"), place("SUPP_DB" to "/a/b.db", "XDG_DATA_HOME" to "/x"))
         assertEquals(Path.of("/x/constellate-health/supplements.db"), place("XDG_DATA_HOME" to "/x"))
+        assertEquals(Path.of("/h/.local/share/constellate-health/supplements.db"), place("XDG_DATA_HOME" to "rel"))
         assertEquals(Path.of("/h/.local/share/constellate-health/supplements.db"), place("SUPP_DB" to " "))
 
         val other = dir.resolve("other.db")

@@ -58,11 +58,13 @@ One SQLite file, readable by its owner only, at the first of:
 | `$XDG_DATA_HOME/constellate-health/supplements.db` | The environment |
 | `~/.local/share/constellate-health/supplements.db` | Nothing: the default |
 
-`supp` refuses a store inside a git repository, so the list cannot be committed by accident.
+`--db` comes before the command: `supp --db FILE list`. `supp` refuses a store inside a git
+repository, links followed, so the list cannot be committed by accident.
 
 ### On the server
 
-It needs Java 21. Once:
+It needs a JDK 21, and a UTF-8 locale (`LANG=C.UTF-8`), or `supp` refuses letters such as ö
+rather than store them broken. Once:
 
 ```bash
 git clone https://github.com/Atomtomate/constellate-health.git ~/constellate-health

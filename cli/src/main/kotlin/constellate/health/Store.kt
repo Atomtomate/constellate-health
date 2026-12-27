@@ -1,11 +1,14 @@
 package constellate.health
 
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
+import java.sql.SQLException
 import java.time.LocalDate
 
 /** One supplement as the store keeps it. A stopped one keeps its row, with [until] set. */
@@ -173,24 +176,32 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
         )
 
         fun open(path: Path): Store {
-            val repo = gitWorkTreeAround(path)
+            // The guard and everything after it use the same resolved path, so what is checked
+            // is what is opened.
+            val file = resolvedPath(path)
+            val repo = gitWorkTreeAbove(file)
             if (repo != null) {
                 throw StoreError(
                     "The store $path would be inside the git repository $repo. Health data never " +
                         "goes into a repository: point SUPP_DB or --db somewhere else.",
                 )
             }
-            val absolute = path.toAbsolutePath()
-            absolute.parent?.let(Files::createDirectories)
-            if (Files.notExists(absolute)) createPrivateFile(absolute)
-            val conn = DriverManager.getConnection("jdbc:sqlite:$absolute")
             try {
-                migrate(conn)
-            } catch (e: Exception) {
-                conn.close()
-                throw e
+                file.parent?.let(Files::createDirectories)
+                createPrivateFile(file)
+                val conn = DriverManager.getConnection("jdbc:sqlite:$file")
+                try {
+                    migrate(conn)
+                } catch (e: Exception) {
+                    conn.close()
+                    throw e
+                }
+                return Store(conn)
+            } catch (e: IOException) {
+                throw StoreError("Cannot open the store $path: ${e.message}")
+            } catch (e: SQLException) {
+                throw StoreError("Cannot open the store $path: ${e.message}")
             }
-            return Store(conn)
         }
 
         private fun migrate(conn: Connection) {
@@ -220,20 +231,42 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
             }
         }
 
-        /** Only the owner may read the file, where the file system knows owners. */
+        /**
+         * Creates the store's file, if it is not there, so that only the owner may read it, where
+         * the file system knows owners.
+         */
         private fun createPrivateFile(path: Path) {
             try {
                 val ownerOnly = PosixFilePermissions.fromString("rw-------")
                 Files.createFile(path, PosixFilePermissions.asFileAttribute(ownerOnly))
+            } catch (_: FileAlreadyExistsException) {
+                // There already, or made by another supp just now.
             } catch (_: UnsupportedOperationException) {
-                Files.createFile(path)
+                try {
+                    Files.createFile(path)
+                } catch (_: FileAlreadyExistsException) {
+                }
             }
         }
 
         private fun required(field: String, value: String): String =
-            value.trim().ifEmpty { throw StoreError("The $field cannot be empty.") }
+            readable(value).trim().ifEmpty { throw StoreError("The $field cannot be empty.") }
 
-        private fun optional(value: String?): String? = value?.trim()?.ifEmpty { null }
+        private fun optional(value: String?): String? = value?.let(::readable)?.trim()?.ifEmpty { null }
+
+        /**
+         * Java turns letters it cannot read in a non-UTF-8 locale into U+FFFD. Stored, they would
+         * be lost for good, so such text is refused.
+         */
+        private fun readable(value: String): String {
+            if ('\uFFFD' in value) {
+                throw StoreError(
+                    "Some letters arrived garbled, so nothing was stored: the terminal's locale is " +
+                        "not UTF-8. Run export LANG=C.UTF-8 and try again.",
+                )
+            }
+            return value
+        }
 
         private fun <T> apply(change: Change<T>?, old: T?, clean: (T) -> T?): T? = when (change) {
             null -> old
@@ -244,13 +277,31 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
 }
 
 /**
- * The git work tree that holds [path], if any: the nearest folder above it with a `.git`. Links
- * are followed as far as the path exists, so a link into a repository is caught too.
+ * Where [path] really leads: links are followed, and `..` is taken after them, as the operating
+ * system does, as far as the path exists. What does not exist yet holds no link.
  */
-fun gitWorkTreeAround(path: Path): Path? {
-    val file = if (Files.exists(path)) path.toRealPath() else path.toAbsolutePath().normalize()
-    val folder = file.parent ?: return null
-    val existing = generateSequence(folder) { it.parent }.first { Files.exists(it) }
-    val real = existing.toRealPath().resolve(existing.relativize(folder))
-    return generateSequence(real) { it.parent }.firstOrNull { Files.exists(it.resolve(".git")) }
+fun resolvedPath(path: Path): Path {
+    var current = path.toAbsolutePath()
+    // A `..` after a part that does not exist can bring the path back to a link; a second round
+    // follows it. Each round only ever ends in a path without links up to its deepest existing
+    // part, so a few rounds settle.
+    repeat(8) {
+        var existing = current
+        while (!Files.exists(existing)) existing = existing.parent ?: break
+        val next = if (Files.exists(existing)) {
+            existing.toRealPath().resolve(existing.relativize(current)).normalize()
+        } else {
+            current.normalize()
+        }
+        if (next == current) return next
+        current = next
+    }
+    return current
 }
+
+/** The git work tree that holds [file], if any: the nearest folder above it with a `.git`. */
+fun gitWorkTreeAbove(file: Path): Path? =
+    generateSequence(file.parent) { it.parent }.firstOrNull { Files.exists(it.resolve(".git")) }
+
+/** The git work tree that [path] would lead into, if any, links followed. */
+fun gitWorkTreeAround(path: Path): Path? = gitWorkTreeAbove(resolvedPath(path))

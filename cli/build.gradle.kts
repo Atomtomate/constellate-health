@@ -10,6 +10,8 @@ kotlin {
 application {
     mainClass.set("constellate.health.MainKt")
     applicationName = "supp"
+    // The list is printed in UTF-8 whatever the locale says.
+    applicationDefaultJvmArgs = listOf("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
 }
 
 dependencies {

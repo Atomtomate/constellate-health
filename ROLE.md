@@ -46,7 +46,7 @@ Follows the shared design up to change 4.
 |---|---|
 | 1 | Nothing names ADR-0006; this `ROLE.md` has every section |
 | 2 | No Postgres: the store is a SQLite file of Health's own |
-| 3 | Nothing of Health's is pointed to by another project yet; the permanent id comes once the knowledge base exists |
+| 3 | Whether a supplement is a thing others may point to is open (below). If it is, `supp` keeps the permanent id beside its own number, in a field that may be empty; built once the knowledge base exists |
 | 4 | The framework is not used yet; it is taken in as a pinned submodule when it first is |
 
 ## Open

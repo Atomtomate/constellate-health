@@ -44,7 +44,7 @@ One line each, dated.
   owner, 2026-12-27).
 - The owner's server and PC have an operations session of their own (the owner, 2026-12-27).
 
-Worked out by the first session, for the owner to confirm or correct:
+Worked out by the first session (2026-12-27), for the owner to confirm or correct:
 
 - The store is one SQLite file outside any repository; `supp` refuses one inside a git work tree.
 - Nothing is deleted. A stopped supplement keeps its row and its end date; a new dose is a new

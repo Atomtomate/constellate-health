@@ -14,6 +14,7 @@ import com.github.ajalt.clikt.parameters.options.required
 import com.github.ajalt.clikt.parameters.types.long
 import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Path
+import java.sql.SQLException
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -33,7 +34,8 @@ fun supp(env: Map<String, String>, home: String, today: () -> LocalDate): CliktC
  */
 fun defaultStorePath(env: Map<String, String>, home: String): Path {
     env["SUPP_DB"]?.takeIf { it.isNotBlank() }?.let { return Path.of(it) }
-    val data = env["XDG_DATA_HOME"]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+    // A relative XDG_DATA_HOME is ignored, as the XDG specification asks.
+    val data = env["XDG_DATA_HOME"]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }?.takeIf { it.isAbsolute }
         ?: Path.of(home, ".local", "share")
     return data.resolve("constellate-health").resolve("supplements.db")
 }
@@ -44,6 +46,8 @@ private class Setting(val store: Path, val today: () -> LocalDate) {
             Store.open(store).use(block)
         } catch (e: StoreError) {
             throw CliktError(e.message)
+        } catch (e: SQLException) {
+            throw CliktError("The store $store: ${e.message}")
         }
 }
 

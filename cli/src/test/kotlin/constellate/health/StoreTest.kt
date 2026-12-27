@@ -131,6 +131,28 @@ class StoreTest {
     }
 
     @Test
+    fun `a link followed by dot-dot into a git repository is refused, and nothing is written`() {
+        val repo = dir.resolve("repo").createDirectory()
+        repo.resolve(".git").createDirectory()
+        val sub = repo.resolve("sub").createDirectory()
+        val outside = dir.resolve("outside").createDirectory()
+        val link = Files.createSymbolicLink(outside.resolve("link"), sub)
+        assertFailsWith<StoreError> { Store.open(link.resolve("..").resolve("s.db")) }
+        assertFailsWith<StoreError> { Store.open(link.resolve("..").resolve("new").resolve("s.db")) }
+        assertTrue(Files.notExists(repo.resolve("s.db")))
+        assertTrue(Files.notExists(repo.resolve("new")))
+    }
+
+    @Test
+    fun `a missing folder and dot-dot cannot hide a link into a git repository`() {
+        val repo = dir.resolve("repo").createDirectory()
+        repo.resolve(".git").createDirectory()
+        Files.createSymbolicLink(dir.resolve("link"), repo)
+        val sneaky = dir.resolve("missing").resolve("..").resolve("link").resolve("s.db")
+        assertEquals(repo.toRealPath(), gitWorkTreeAround(sneaky))
+    }
+
+    @Test
     fun `a store from a newer supp is refused`() {
         store { }
         java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
