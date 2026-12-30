@@ -15,17 +15,36 @@ import com.github.ajalt.clikt.parameters.types.long
 import com.github.ajalt.clikt.parameters.types.path
 import java.nio.file.Path
 import java.sql.SQLException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-fun main(args: Array<String>) =
-    supp(System.getenv(), System.getProperty("user.home"), LocalDate::now).main(args)
+fun main(args: Array<String>) {
+    val env = System.getenv()
+    supp(env, System.getProperty("user.home"), LocalDate::now, Instant::now) {
+        PubMed(JdkHttp(), apiKey = env["NCBI_API_KEY"]?.takeIf { it.isNotBlank() })
+    }.main(args)
+}
 
 /** The whole command, with what it reads from outside passed in, so tests can set it. */
-fun supp(env: Map<String, String>, home: String, today: () -> LocalDate): CliktCommand {
-    val root = Supp(env, home, today)
+fun supp(
+    env: Map<String, String>,
+    home: String,
+    today: () -> LocalDate,
+    now: () -> Instant = Instant::now,
+    pubMed: () -> PubMed = { PubMed(JdkHttp()) },
+): CliktCommand {
+    val root = Supp(env, home, today, now, pubMed)
     val setting = { root.setting }
-    return root.subcommands(Add(setting), ListCommand(setting), Stop(setting), Correct(setting))
+    return root.subcommands(
+        Add(setting),
+        ListCommand(setting),
+        Stop(setting),
+        Correct(setting),
+        StreamCommand(setting),
+        StudiesCommand(setting),
+        StudyCommand(setting),
+    )
 }
 
 /**
@@ -40,7 +59,17 @@ fun defaultStorePath(env: Map<String, String>, home: String): Path {
     return data.resolve("constellate-health").resolve("supplements.db")
 }
 
-private class Setting(val store: Path, val today: () -> LocalDate) {
+internal class Setting(
+    val store: Path,
+    val today: () -> LocalDate,
+    val now: () -> Instant,
+    private val makePubMed: () -> PubMed,
+) {
+    val pubMed by lazy(makePubMed)
+
+    /** The importers of studies, in the order they are asked. */
+    val importers by lazy { listOf(PubMedImporter(pubMed)) }
+
     fun <T> withStore(block: (Store) -> T): T =
         try {
             Store.open(store).use(block)
@@ -55,18 +84,21 @@ private class Supp(
     private val env: Map<String, String>,
     private val home: String,
     private val today: () -> LocalDate,
+    private val now: () -> Instant,
+    private val pubMed: () -> PubMed,
 ) : CliktCommand(name = "supp") {
     private val db by option("--db", metavar = "FILE", help = "The store; else SUPP_DB, else the XDG data folder")
         .path()
 
     override fun help(context: Context) =
-        "The owner's list of supplements. The list lives only in the store, never in a repository."
+        "The owner's supplements: the plan of what is taken, and an investigation stream of studies " +
+            "per supplement. Both live only in the store, never in a repository."
 
     /** Set before any subcommand runs. */
     lateinit var setting: Setting
 
     override fun run() {
-        setting = Setting(db ?: defaultStorePath(env, home), today)
+        setting = Setting(db ?: defaultStorePath(env, home), today, now, pubMed)
     }
 }
 

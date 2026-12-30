@@ -1,7 +1,8 @@
 # Constellate health
 
 The health project of [Constellate](https://github.com/Atomtomate/constellate). What there is so
-far: `supp`, the command-line program that keeps the owner's list of supplements. What this project
+far: `supp`, the command-line program that keeps the owner's plan of supplements, and an
+investigation stream of studies per supplement. What this project
 holds and leaves to the others: [`ROLE.md`](ROLE.md); every session reads it.
 
 ## Nothing private in here
@@ -14,7 +15,8 @@ decision of the owner's is written as the decision and its date, never in their 
 
 ## Working agreement
 
-- **Only the list of supplements is in scope now.** Build nothing more until the owner asks.
+- **In scope now: the plan (the list of supplements taken) and the investigation streams.** Build
+  nothing more until the owner asks.
 - **Ask before a major decision**: one that is expensive to reverse, changes a rule here, or
   contradicts Constellate's decisions. Every question comes with options and a recommendation; at
   most three questions at a time, in short messages.
@@ -43,6 +45,12 @@ One line each, dated.
   [general design](https://github.com/Atomtomate/constellate/blob/main/docs/design/general.md) (the
   owner, 2026-12-27).
 - The owner's server and PC have an operations session of their own (the owner, 2026-12-27).
+- Each supplement gets an investigation stream of its own: added once, then its studies are
+  fetched, parsed and stored periodically and shown to the owner. The plan of what they take is
+  kept apart from it (the owner, 2026-12-30).
+- Bringing studies in is an instance of the framework's importer, and the shared importer is kept
+  as coherent as possible for every app, worked out with the framework's and Music's sessions (the
+  owner, 2026-12-30).
 
 Worked out by the first session (2026-12-27), for the owner to confirm or correct:
 
@@ -52,12 +60,25 @@ Worked out by the first session (2026-12-27), for the owner to confirm or correc
 - The command line is [Clikt](https://ajalt.github.io/clikt/): an existing solution over an
   invented one.
 
+Worked out by the session of 2026-12-30, for the owner to confirm or correct:
+
+- Studies come from PubMed first, through NCBI's E-utilities; a stream's search is a PubMed search
+  page. examine.com is not read: it has no public interface and its terms forbid scraping.
+- Every study a search finds is kept. Meta-analyses, systematic reviews and randomised trials are
+  shown by default, retracted studies always, the rest with `--everything`.
+- They are shown in the terminal first, by `supp studies`.
+- "Only what is new" (`Narrows.since`) is Health's own until a second app needs it; the framework's
+  coordinator and this session recommend so to the owner, who decides.
+- A request to NCBI names the tool `constellate-health` and nobody's email. An API key may come from
+  `NCBI_API_KEY` on the server.
+
 ## Where things are
 
 | Path | What |
 |---|---|
 | `ROLE.md` | What this project holds, and what it leaves to the others |
 | `cli/` | `supp`: code, tests (`./gradlew test`), build |
+| `framework/` | The framework, a submodule pinned to a commit: its importer contract. Changed there, never here |
 | `.github/workflows/cli.yml` | The tests, on every pull request |
 
 ## Style

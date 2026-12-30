@@ -7,11 +7,13 @@ on:
   pull_request:
     paths:
       - "cli/**"
+      - "framework"
       - ".github/workflows/cli.yml"
   push:
     branches: [main]
     paths:
       - "cli/**"
+      - "framework"
       - ".github/workflows/cli.yml"
 
 permissions:
@@ -30,6 +32,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The framework only; its own submodules are private and not needed.
+          submodules: true
 
       - uses: actions/setup-java@v4
         with:

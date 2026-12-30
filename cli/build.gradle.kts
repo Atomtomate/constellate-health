@@ -17,8 +17,10 @@ application {
 dependencies {
     implementation(libs.clikt)
     implementation(libs.sqlite.jdbc)
+    implementation(libs.constellate.importer)
 
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.coroutines.test)
 }
 
 tasks.test {

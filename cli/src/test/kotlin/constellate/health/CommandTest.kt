@@ -2,6 +2,7 @@ package constellate.health
 
 import com.github.ajalt.clikt.testing.test
 import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -116,5 +117,68 @@ class CommandTest {
         run("--db", other.toString(), "add", "Inventium", "--dose", "1", "--when", "morning")
         assertEquals("No supplements yet.\n", run("list", "--all").stdout)
         assertTrue(other.toFile().exists())
+    }
+
+    private val fake = FakePubMed(
+        listOf(
+            Record(
+                "11",
+                title = "Inventium against nothing",
+                types = listOf("Meta-Analysis"),
+                abstract = "It helped nobody.",
+            ),
+            Record("12", title = "Inventium in invented mice"),
+        ),
+    )
+
+    private fun runWith(vararg args: String) =
+        supp(env, "/nonexistent", { today }, { Instant.parse("2026-06-15T08:00:00Z") }, { fake.pubMed() })
+            .test(args.toList())
+
+    @Test
+    fun `a stream is added, fetched and read`() {
+        val added = runWith("stream", "add", "inventium")
+        assertEquals(0, added.statusCode, added.output)
+        assertEquals("Added stream inventium: PubMed finds 2 studies for inventium\n" +
+            "The first supp stream fetch brings them all, about 1 MB to download.\n", added.stdout)
+
+        assertEquals("inventium (whole search): 2 came, 2 new, 0 changed.\n", runWith("stream", "fetch").stdout)
+        val list = runWith("stream", "list").stdout
+        assertTrue(list.startsWith("inventium: 2 studies, 2 unread, last run 2026-06-15 08:00"), list)
+
+        val studies = runWith("studies").stdout
+        assertTrue(studies.startsWith("#1  meta-analysis  Inventium against nothing\n"), studies)
+        assertTrue("https://pubmed.ncbi.nlm.nih.gov/11/" in studies, studies)
+        assertEquals("Nothing unread of the strongest kinds. --everything shows the rest.\n", runWith("studies").stdout)
+        assertTrue(runWith("studies", "--everything").stdout.startsWith("#2  article  Inventium in invented mice"))
+
+        val one = runWith("study", "1").stdout
+        assertTrue(one.startsWith("Inventium against nothing\n"), one)
+        assertTrue(one.trimEnd().endsWith("It helped nobody."), one)
+    }
+
+    @Test
+    fun `a stream takes a search page, a term or a year to start from`() {
+        runWith("stream", "add", "a", "https://pubmed.ncbi.nlm.nih.gov/?term=inventium%5Btiab%5D&sort=date")
+        runWith("stream", "add", "b", "fictolin OR inventium", "--from", "2020")
+        val list = runWith("stream", "list").stdout
+        assertTrue("  inventium[tiab]\n" in list, list)
+        assertTrue("  (fictolin OR inventium) AND (\"2020\"[dp] : \"3000\"[dp])\n" in list, list)
+
+        val filtered = runWith("stream", "add", "c", "https://pubmed.ncbi.nlm.nih.gov/?term=x&filter=years.2020-2026")
+        assertEquals(1, filtered.statusCode)
+        assertTrue("side filters" in filtered.stderr, filtered.stderr)
+        assertEquals(1, runWith("stream", "add", "a").statusCode)
+    }
+
+    @Test
+    fun `a failed fetch says so, keeps what came, and exits with 1`() {
+        runWith("stream", "add", "inventium")
+        fake.withheld = setOf("12")
+        val failed = runWith("stream", "fetch")
+        assertEquals(1, failed.statusCode)
+        assertTrue(failed.stderr.startsWith("inventium: failed, PubMed gave fewer records"), failed.stderr)
+        assertTrue("Last run failed:" in runWith("stream", "list").stdout)
+        assertEquals(1, runWith("studies", "--everything", "--keep").stdout.lines().count { it.startsWith("#") })
     }
 }

@@ -1,14 +1,17 @@
 # The role of Health
 
-Health holds the owner's own health matters: for now, the list of their supplements. The sections
+Health holds the owner's own health matters: for now, their plan of supplements and an
+investigation stream of studies per supplement. The sections
 are the [shared design](https://github.com/Atomtomate/constellate/blob/main/docs/design/README.md)'s.
 
 ## Holds
 
 - A supplement the owner takes or took: what it is, its form, dose, when it is taken, since and
   until when, and why. Kept by `supp`, in its own store on the server, never in this repository.
-- To come (the owner, 2026-12-26): facts and evidence about each supplement, health numbers, maybe
-  medical files.
+- An investigation stream: a standing search on the studies about one supplement, and the studies
+  it found, as PubMed describes them. The studies are public; which ones the owner follows is not,
+  so streams live in `supp`'s store too.
+- To come (the owner, 2026-12-26): health numbers, maybe medical files.
 
 ## Leaves to others
 
@@ -24,7 +27,9 @@ Nothing yet; it runs alone.
 
 ## Uses
 
-Nothing yet.
+- The importers' contract of the
+  [framework](https://github.com/Atomtomate/constellate-framework): `PubMedImporter` is an
+  `Importer`. The framework is a submodule pinned to a commit.
 
 ## Must read
 
@@ -32,9 +37,10 @@ Nothing yet.
   [`changes.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/changes.md): always.
 - [`exchange.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/exchange.md): before
   anything goes to another project or comes from one.
-- [`app-framework.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/app-framework.md)
-  and [`hub.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/hub.md): before the
-  first interface beyond the command line, or the first use of the framework.
+- [`app-framework.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/app-framework.md):
+  always, since Health uses the framework.
+- [`hub.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/hub.md): before the
+  first interface beyond the command line.
 - [`observability.md`](https://github.com/Atomtomate/constellate/blob/main/docs/design/observability.md):
   before Health first runs as a service.
 
@@ -47,7 +53,7 @@ Follows the shared design up to change 4.
 | 1 | Nothing names ADR-0006; this `ROLE.md` has every section |
 | 2 | No Postgres: the store is a SQLite file of Health's own |
 | 3 | Whether a supplement is a thing others may point to is open (below). If it is, `supp` keeps the permanent id beside its own number, in a field that may be empty; built once the knowledge base exists |
-| 4 | The framework is not used yet; it is taken in as a pinned submodule when it first is |
+| 4 | The framework is a submodule pinned to a commit, moved when Health chooses |
 
 ## Open
 
@@ -55,3 +61,5 @@ Follows the shared design up to change 4.
 - Whether Sports is folded into Health.
 - Whether a supplement is a thing others point to, and so gets a permanent id.
 - What Health would ever offer over the exchange, since all of it is personal.
+- Whether "only what is new" (`Narrows.since`) moves into the framework's `Importer`: for the
+  owner, with the framework's coordinator.
