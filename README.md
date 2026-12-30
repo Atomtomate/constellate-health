@@ -53,7 +53,7 @@ What Health holds and leaves to the others: [`ROLE.md`](ROLE.md).
    since the last run, retractions too      date, kinds, MeSH         streams find it
         │
         ▼
- supp studies [NAME] [--everything] [--all] [--keep]   what you have not read yet, strongest first
+ supp studies [NAME] [--everything] [--all] [--keep]   unread; meta-analyses, reviews, trials first
  supp study 12                                         one study with its abstract
  supp stream list                                      the streams, their counts and last runs
  supp stream correct NAME [--name …] [--search …]       a mistake in a stream; a new search is fetched whole
@@ -65,6 +65,7 @@ What Health holds and leaves to the others: [`ROLE.md`](ROLE.md).
 | A search PubMed finds nothing for is not added, unless `--anyway` | It is most likely mistyped |
 | Listing studies marks them read, in every stream; `--keep` leaves them unread, `--all` shows read ones too | "What is new" means new to you |
 | Every study the search finds is kept; `supp studies` shows meta-analyses, systematic reviews and randomised trials, `--everything` the rest | PubMed adds a study's kinds weeks after the study; filtering when you read misses none |
+| The order is by kind of study only | A kind says nothing about a study's quality: a weak meta-analysis comes before a sound trial |
 | A study retracted later is shown again, marked RETRACTED | You may have read it before |
 | A run that fails keeps what came and says why in `supp stream list`; the next run asks for the same again | Nothing is lost, nothing counted twice |
 | A whole run (`--whole`) marks what the search no longer finds; nothing is deleted | Only a whole search can tell |

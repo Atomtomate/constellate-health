@@ -247,8 +247,8 @@ suspend fun Store.run(
 private const val COMMIT_EVERY = 200
 
 /**
- * The studies of one stream, or of all, that are unread ([all]: read ones too), strongest
- * evidence first; [everything] shows every kind, else only the strong ones. Each study once.
+ * The studies of one stream, or of all, that are unread ([all]: read ones too), in reading order by
+ * kind of study; [everything] shows every kind, else only those of [Study.STRONG]. Each study once.
  */
 fun Store.studies(stream: Stream?, all: Boolean, everything: Boolean): List<Seen> {
     val where = buildList {
