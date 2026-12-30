@@ -11,7 +11,9 @@ are the [shared design](https://github.com/Atomtomate/constellate/blob/main/docs
 - An investigation stream: a standing search on the studies about one supplement, and the studies
   it found, as PubMed describes them. The studies are public; which ones the owner follows is not,
   so streams live in `supp`'s store too.
-- To come (the owner, 2026-12-26): health numbers, maybe medical files.
+- To come: per study, the pieces of information an agent extracts from it, such as group size,
+  design and outcome (the owner, 2026-12-30); health numbers, maybe medical files (the owner,
+  2026-12-26).
 
 ## Leaves to others
 

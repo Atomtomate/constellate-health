@@ -17,6 +17,7 @@ data class Record(
     val mesh: List<String> = emptyList(),
     val abstract: String? = "Inventium was given to invented people.",
     val doi: String? = "10.0000/INVENT.$pmid",
+    val pmcid: String? = null,
 )
 
 /**
@@ -116,6 +117,7 @@ class FakePubMed(var records: List<Record>) : Http {
                 append("</MedlineCitation><PubmedData><ArticleIdList>")
                 append("<ArticleId IdType=\"pubmed\">${r.pmid}</ArticleId>")
                 r.doi?.let { append("<ArticleId IdType=\"doi\">$it</ArticleId>") }
+                r.pmcid?.let { append("<ArticleId IdType=\"pmc\">$it</ArticleId>") }
                 append("</ArticleIdList></PubmedData></PubmedArticle>")
             }
             append("</PubmedArticleSet>")

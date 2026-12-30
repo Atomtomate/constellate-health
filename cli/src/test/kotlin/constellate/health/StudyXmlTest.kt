@@ -67,4 +67,10 @@ class StudyXmlTest {
         val study = studiesIn(FakePubMed.articles(listOf(record))).single()
         assertTrue(study.retracted)
     }
+
+    @Test
+    fun `a study's PubMed Central number is kept, for its full text later`() {
+        val records = listOf(Record("8001", pmcid = "PMC0000001"), Record("8002"))
+        assertEquals(listOf("PMC0000001", null), studiesIn(FakePubMed.articles(records)).map { it.pmcid })
+    }
 }

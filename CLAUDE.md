@@ -53,6 +53,10 @@ One line each, dated.
   owner, 2026-12-30).
 - "Only what is new" (`Narrows.since`) stays in Health; the framework's importer gets clearer wording
   only, with no change to its signatures (the owner, 2026-12-30).
+- Later, an agent reads each study and extracts pieces of information, such as group size, design
+  and outcome, saved per study. Which pieces is not fixed in advance; the design keeps room for it
+  now (the owner, 2026-12-30). Here so far: each study keeps its PubMed Central number, the way to
+  its full text.
 
 Worked out by the first session (2026-12-27), for the owner to confirm or correct:
 

@@ -186,6 +186,7 @@ private fun article(e: Element): Study {
         types = article?.child("PublicationTypeList")?.children("PublicationType")?.map { it.text() }.orEmpty(),
         mesh = citation.child("MeshHeadingList")?.children("MeshHeading")
             ?.mapNotNull { it.child("DescriptorName")?.text() }.orEmpty(),
+        pmcid = articleId(e.path("PubmedData", "ArticleIdList"), "pmc")?.uppercase(),
     )
 }
 
@@ -206,8 +207,10 @@ private fun book(e: Element): Study {
     )
 }
 
-private fun doi(ids: Element?): String? =
-    ids?.children("ArticleId")?.firstOrNull { it.getAttribute("IdType") == "doi" }?.text()?.lowercase()
+private fun doi(ids: Element?): String? = articleId(ids, "doi")?.lowercase()
+
+private fun articleId(ids: Element?, type: String): String? =
+    ids?.children("ArticleId")?.firstOrNull { it.getAttribute("IdType") == type }?.text()?.ifEmpty { null }
 
 private fun date(e: Element): String? =
     e.child("MedlineDate")?.text()

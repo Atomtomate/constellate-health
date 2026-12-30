@@ -128,6 +128,13 @@ class StreamsTest {
     }
 
     @Test
+    fun `a study keeps its PubMed Central number in the store`() = runTest {
+        addStream()
+        run(FakePubMed(listOf(Record("1", pmcid = "PMC0000001"))))
+        assertEquals("PMC0000001", store { it.study(1) }!!.pmcid)
+    }
+
+    @Test
     fun `stream names are unique`() {
         addStream()
         assertFailsWith<StoreError> { addStream() }

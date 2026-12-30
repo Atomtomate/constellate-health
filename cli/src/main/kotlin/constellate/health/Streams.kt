@@ -103,11 +103,11 @@ private fun Store.keep(stream: Stream, study: Study, now: Instant): Int {
     if (old == null) {
         outcome = NEW
         id = conn.prepareStatement(
-            "INSERT INTO study (uri, pmid, doi, title, abstract, journal, published, types, mesh, first_seen) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO study (uri, pmid, doi, title, abstract, journal, published, types, mesh, pmcid, " +
+                "first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { st ->
             bindStudy(st, study)
-            st.setString(10, now.toString())
+            st.setString(11, now.toString())
             st.executeUpdate()
             st.generatedKeys.use { keys -> keys.next(); keys.getLong(1) }
         }
@@ -118,11 +118,11 @@ private fun Store.keep(stream: Stream, study: Study, now: Instant): Int {
         if (outcome == CHANGED) {
             conn.prepareStatement(
                 "UPDATE study SET uri = ?, pmid = ?, doi = ?, title = ?, abstract = ?, journal = ?, published = ?, " +
-                    "types = ?, mesh = ?, changed = ? WHERE id = ?",
+                    "types = ?, mesh = ?, pmcid = ?, changed = ? WHERE id = ?",
             ).use { st ->
                 bindStudy(st, study)
-                st.setString(10, now.toString())
-                st.setLong(11, oldId)
+                st.setString(11, now.toString())
+                st.setLong(12, oldId)
                 st.executeUpdate()
             }
             if (study.retracted && !oldStudy.retracted) {
@@ -315,6 +315,7 @@ private fun bindStudy(st: java.sql.PreparedStatement, s: Study) {
     st.setString(7, s.published)
     st.setString(8, s.types.joinToString("\n"))
     st.setString(9, s.mesh.joinToString("\n"))
+    st.setString(10, s.pmcid)
 }
 
 private fun lines(text: String): List<String> = if (text.isEmpty()) emptyList() else text.split("\n")
@@ -329,6 +330,7 @@ private fun readStudy(rs: ResultSet) = Study(
     published = rs.getString("published"),
     types = lines(rs.getString("types")),
     mesh = lines(rs.getString("mesh")),
+    pmcid = rs.getString("pmcid"),
 )
 
 private fun readStream(rs: ResultSet) = Stream(

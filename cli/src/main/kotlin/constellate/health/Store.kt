@@ -204,6 +204,7 @@ class Store private constructor(internal val conn: Connection) : AutoCloseable {
                     published  TEXT,
                     types      TEXT NOT NULL,
                     mesh       TEXT NOT NULL,
+                    pmcid      TEXT,
                     first_seen TEXT NOT NULL,
                     changed    TEXT
                 )

@@ -21,6 +21,11 @@ data class Study(
     val types: List<String>,
     /** The MeSH headings, such as "Humans". They come weeks after the record. */
     val mesh: List<String>,
+    /**
+     * Its number in PubMed Central, such as "PMC1234567", when PMC holds the full text: the way to
+     * fetch that text later, for extraction.
+     */
+    val pmcid: String? = null,
 ) : Item {
     val retracted: Boolean get() = RETRACTED in types
 
