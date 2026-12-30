@@ -32,9 +32,16 @@ private const val NEW = 0
 private const val CHANGED = 1
 private const val SAME = 2
 
-fun Store.addStream(name: String, search: String, now: Instant): Stream {
-    val clean = name.trim().ifEmpty { throw StoreError("A stream needs a name.") }
+/** The name a new stream may have; refused if it is empty, garbled or taken. */
+fun Store.newStreamName(name: String): String {
+    val clean = Store.readable(name).trim().ifEmpty { throw StoreError("A stream needs a name.") }
     if (stream(clean) != null) throw StoreError("There is a stream called $clean already.")
+    return clean
+}
+
+fun Store.addStream(name: String, search: String, now: Instant): Stream {
+    val clean = newStreamName(name)
+    Store.readable(search)
     conn.prepareStatement("INSERT INTO stream (name, search, created) VALUES (?, ?, ?)").use { st ->
         st.setString(1, clean)
         st.setString(2, search)
@@ -42,6 +49,26 @@ fun Store.addStream(name: String, search: String, now: Instant): Stream {
         st.executeUpdate()
     }
     return requireNotNull(stream(clean))
+}
+
+/**
+ * Corrects a stream's name or search. A new search is a new standing search: its next run brings
+ * all of it, and what it no longer finds is marked so; nothing is deleted.
+ */
+fun Store.correctStream(name: String, newName: String?, newSearch: String?): Stream {
+    val old = stream(name) ?: throw StoreError("There is no stream called $name.")
+    val renamed = newName?.takeIf { it.trim() != old.name }?.let { newStreamName(it) } ?: old.name
+    val search = newSearch?.let { Store.readable(it) } ?: old.search
+    conn.prepareStatement(
+        "UPDATE stream SET name = ?, search = ?, checkpoint = CASE WHEN search = ? THEN checkpoint END WHERE id = ?",
+    ).use { st ->
+        st.setString(1, renamed)
+        st.setString(2, search)
+        st.setString(3, search)
+        st.setLong(4, old.id)
+        st.executeUpdate()
+    }
+    return requireNotNull(stream(renamed))
 }
 
 fun Store.streams(): List<Stream> =
@@ -65,7 +92,8 @@ fun Store.counts(stream: Stream): Pair<Int, Int> =
     }
 
 /**
- * Keeps [study] as found by [stream] at [now]: NEW, CHANGED or SAME by the study's equality. A
+ * Keeps [study] as found by [stream] at [now]: NEW if the stream did not have it, else CHANGED or
+ * SAME by the study's equality. A
  * study that comes retracted when it was not before is shown again, as unread.
  */
 private fun Store.keep(stream: Stream, study: Study, now: Instant): Int {
@@ -105,16 +133,33 @@ private fun Store.keep(stream: Stream, study: Study, now: Instant): Int {
             }
         }
     }
-    conn.prepareStatement(
-        "INSERT INTO stream_study (stream_id, study_id, first_seen) VALUES (?, ?, ?) " +
-            "ON CONFLICT (stream_id, study_id) DO UPDATE SET not_seen_since = NULL",
-    ).use { st ->
+    val linked = conn.prepareStatement("SELECT 1 FROM stream_study WHERE stream_id = ? AND study_id = ?").use { st ->
         st.setLong(1, stream.id)
         st.setLong(2, id)
-        st.setString(3, now.toString())
-        st.executeUpdate()
+        st.executeQuery().use { it.next() }
     }
-    return outcome
+    if (linked) {
+        conn.prepareStatement("UPDATE stream_study SET not_seen_since = NULL WHERE stream_id = ? AND study_id = ?")
+            .use { st ->
+                st.setLong(1, stream.id)
+                st.setLong(2, id)
+                st.executeUpdate()
+            }
+    } else {
+        // Read is the owner's, not a stream's: a study read in one stream stays read in a new one.
+        conn.prepareStatement(
+            "INSERT INTO stream_study (stream_id, study_id, first_seen, read) " +
+                "VALUES (?, ?, ?, (SELECT MAX(read) FROM stream_study WHERE study_id = ?))",
+        ).use { st ->
+            st.setLong(1, stream.id)
+            st.setLong(2, id)
+            st.setString(3, now.toString())
+            st.setLong(4, id)
+            st.executeUpdate()
+        }
+    }
+    // New is new to this stream; changed is a study it had that PubMed now describes differently.
+    return if (linked) outcome else NEW
 }
 
 /** Marks the stream's studies that a whole run did not bring as not seen; nothing is deleted. */

@@ -118,7 +118,8 @@ class StreamsTest {
             ),
         )
         run(fake, "inventium")
-        run(fake, "fictolin")
+        // New is new to the stream, though the store had them.
+        assertEquals(Run(came = 3, new = 3, changed = 0, notSeen = 0, whole = true), run(fake, "fictolin"))
         assertEquals(listOf("3", "2"), pmids(all = false, everything = false))
         assertEquals(listOf("3", "2", "1"), pmids(all = false, everything = true))
         val fictolin = store { it.stream("fictolin")!! }
@@ -131,5 +132,46 @@ class StreamsTest {
         addStream()
         assertFailsWith<StoreError> { addStream() }
         assertFailsWith<StoreError> { addStream(" ") }
+    }
+
+    @Test
+    fun `a study read in one stream stays read when another stream finds it`() = runTest {
+        addStream("inventium")
+        val fake = FakePubMed(listOf(Record("1", types = listOf("Meta-Analysis"))))
+        run(fake, "inventium")
+        store { s -> s.markRead(s.studies(null, all = false, everything = true).map { it.id }, clock) }
+        addStream("fictolin")
+        run(fake, "fictolin")
+        assertEquals(emptyList(), pmids(all = false, everything = true))
+        assertEquals(1 to 0, store { it.counts(it.stream("fictolin")!!) })
+    }
+
+    @Test
+    fun `a study a whole run no longer finds keeps its number and read state, and comes back the same`() = runTest {
+        addStream()
+        val fake = FakePubMed((1..2).map { Record("$it") })
+        run(fake)
+        val id = store { s -> s.studies(null, all = false, everything = true).first { it.study.pmid == "2" }.id }
+        store { it.markRead(listOf(id), clock) }
+        fake.records = fake.records.take(1)
+        run(fake, whole = true)
+        assertNotNull(store { it.study(id) })
+        assertEquals(listOf("1"), pmids(all = true, everything = true))
+        fake.records = (1..2).map { Record("$it") }
+        assertEquals(Run(came = 2, new = 0, changed = 0, notSeen = 0, whole = true), run(fake, whole = true))
+        val back = store { s -> s.studies(null, all = true, everything = true).first { it.study.pmid == "2" } }
+        assertEquals(id, back.id)
+        assertNotNull(back.read)
+    }
+
+    @Test
+    fun `a corrected search is fetched whole next time, a renamed stream keeps its checkpoint`() = runTest {
+        addStream()
+        run(FakePubMed(listOf(Record("1"))))
+        val renamed = store { it.correctStream("inventium", "inventium-x", null) }
+        assertNotNull(renamed.checkpoint)
+        val searched = store { it.correctStream("inventium-x", null, PubMedImporter.searchPage("fictolin")) }
+        assertNull(searched.checkpoint)
+        assertFailsWith<StoreError> { store { it.correctStream("nothing", "x", null) } }
     }
 }

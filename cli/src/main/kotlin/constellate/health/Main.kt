@@ -22,7 +22,7 @@ import java.time.format.DateTimeParseException
 fun main(args: Array<String>) {
     val env = System.getenv()
     supp(env, System.getProperty("user.home"), LocalDate::now, Instant::now) {
-        PubMed(JdkHttp(), apiKey = env["NCBI_API_KEY"]?.takeIf { it.isNotBlank() })
+        PubMed(JdkHttp(), apiKey = env["NCBI_API_KEY"]?.trim()?.takeIf { it.isNotEmpty() })
     }.main(args)
 }
 

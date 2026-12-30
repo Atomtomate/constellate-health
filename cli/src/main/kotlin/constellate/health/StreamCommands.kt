@@ -19,7 +19,7 @@ private const val KB_PER_RECORD = 33
 
 internal class StreamCommand(setting: () -> Setting) : CliktCommand(name = "stream") {
     init {
-        subcommands(StreamAdd(setting), StreamList(setting), StreamFetch(setting))
+        subcommands(StreamAdd(setting), StreamList(setting), StreamFetch(setting), StreamCorrect(setting))
     }
 
     override fun help(context: Context) =
@@ -36,35 +36,72 @@ private class StreamAdd(setting: () -> Setting) : CliktCommand(name = "add") {
         help = "A PubMed search: its page's address, or what you would type into PubMed; the name if left out",
     ).optional()
     private val from by option("--from", metavar = "YEAR", help = "Only studies published from this year on").int()
+    private val anyway by option("--anyway", help = "Add it even if PubMed finds nothing yet").flag()
 
     override fun help(context: Context) =
         "Add a stream. It says how many studies the search finds; supp stream fetch then brings them."
 
     override fun run() {
-        val asked = (search ?: name).trim()
-        var term = if (asked.startsWith("http")) {
-            PubMedImporter.termOf(asked)
-                ?: throw CliktError(
-                    "Not a PubMed search page, or one with PubMed's side filters: put them into the search itself.",
-                )
-        } else {
-            asked
+        // The name first, so a taken or garbled one is refused before PubMed is asked.
+        setting.withStore { it.newStreamName(name) }
+        val term = term(search ?: name, from)
+        val count = count(setting, term)
+        if (count == 0 && !anyway) {
+            throw CliktError(
+                "PubMed finds nothing for $term, so the stream was not added: is it spelled right? --anyway adds it.",
+            )
         }
-        from?.let { term = "($term) AND (\"$it\"[dp] : \"3000\"[dp])" }
-        val address = PubMedImporter.searchPage(term)
-        val count = try {
-            runBlocking { setting.pubMed.count(term) }
-        } catch (e: IOException) {
-            throw CliktError("PubMed could not be asked: ${e.message}")
-        }
-        val stream = setting.withStore { it.addStream(name, address, setting.now()) }
+        val stream = setting.withStore { it.addStream(name, PubMedImporter.searchPage(term), setting.now()) }
         echo("Added stream ${stream.name}: PubMed finds $count studies for $term")
-        when {
-            count == 0 -> echo("Nothing matches: is the search spelled right?")
-            else -> echo("The first supp stream fetch brings them all, about ${mb(count)} MB to download.")
-        }
+        if (count > 0) echo("The first supp stream fetch brings them all, about ${mb(count)} MB to download.")
     }
 }
+
+private class StreamCorrect(setting: () -> Setting) : CliktCommand(name = "correct") {
+    private val setting by lazy(setting)
+    private val name by argument("NAME", help = "The stream")
+    private val newName by option("--name", help = "A new name")
+    private val search by option("--search", help = "A new search; its next fetch brings all of it")
+    private val from by option("--from", metavar = "YEAR", help = "With --search: from this year on").int()
+
+    override fun help(context: Context) = "Correct a stream's name or search."
+
+    override fun run() {
+        if (newName == null && search == null) throw CliktError("Nothing to correct: give --name or --search.")
+        val address = search?.let { s ->
+            val term = term(s, from)
+            echo("PubMed finds ${count(setting, term)} studies for $term")
+            PubMedImporter.searchPage(term)
+        }
+        val stream = setting.withStore { it.correctStream(name, newName, address) }
+        echo("Corrected stream ${stream.name}.")
+    }
+}
+
+/** The PubMed term of what was typed: a search page's address, or a term as typed into PubMed. */
+private fun term(asked: String, from: Int?): String {
+    val text = try {
+        Store.readable(asked).trim()
+    } catch (e: StoreError) {
+        throw CliktError(e.message)
+    }
+    val term = if (text.startsWith("http")) {
+        PubMedImporter.termOf(text)
+            ?: throw CliktError(
+                "Not a PubMed search page, or one with PubMed's side filters: put them into the search itself.",
+            )
+    } else {
+        text
+    }
+    return if (from == null) term else "($term) AND (\"$from\"[dp] : \"3000\"[dp])"
+}
+
+private fun count(setting: Setting, term: String): Int =
+    try {
+        runBlocking { setting.pubMed.count(term) }
+    } catch (e: IOException) {
+        throw CliktError("PubMed could not be asked: ${e.message ?: e.javaClass.simpleName}")
+    }
 
 private class StreamList(setting: () -> Setting) : CliktCommand(name = "list") {
     private val setting by lazy(setting)
@@ -154,7 +191,9 @@ internal class StudiesCommand(setting: () -> Setting) : CliktCommand(name = "stu
             s.retracted -> "RETRACTED"
             s.evidence == 1 -> s.types.first { Study.STRONG[it] == 1 }.lowercase()
             s.evidence == 2 -> "randomised trial"
-            else -> s.types.firstOrNull { it != "Journal Article" }?.lowercase() ?: "article"
+            // "Research Support, ..." names who paid, not what kind of study it is.
+            else -> s.types.firstOrNull { it != "Journal Article" && !it.startsWith("Research Support") }
+                ?.lowercase() ?: "article"
         }
         val where = listOfNotNull(s.published, s.journal).joinToString(", ")
         return "#${seen.id}  $kind  ${s.title}\n      $where  ${s.uri}"

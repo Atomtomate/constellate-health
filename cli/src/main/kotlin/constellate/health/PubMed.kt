@@ -99,14 +99,18 @@ class PubMed(
             val answer = try {
                 paced { http.get(url) }
             } catch (e: IOException) {
-                failure = e
+                // The JDK's own failures often have no message; the URL is not named, it holds the key.
+                failure = IOException("PubMed could not be reached (${e.message ?: e.javaClass.simpleName})", e)
                 continue
             }
             when {
                 answer.status == 200 -> return answer.body
                 answer.status == 429 || answer.status >= 500 ->
                     failure = IOException("PubMed answered ${answer.status}")
-                else -> throw IOException("PubMed answered ${answer.status} to $tool: ${answer.body.take(200)}")
+                // NCBI repeats a rejected API key in its answer, so the answer is never passed on.
+                answer.body.contains("API key", ignoreCase = true) ->
+                    throw IOException("NCBI refused the API key in NCBI_API_KEY (answer ${answer.status})")
+                else -> throw IOException("PubMed answered ${answer.status} to $tool")
             }
         }
         throw failure ?: IOException("PubMed did not answer")
@@ -153,6 +157,10 @@ internal fun Element.path(vararg names: String): Element? =
 /** The studies in a PubmedArticleSet, in its order. Book chapters are taken too, with less. */
 fun studiesIn(xml: String): List<Study> {
     val root = parseXml(xml).documentElement
+    if (root.tagName != "PubmedArticleSet") {
+        val said = root.textContent.trim().take(200)
+        throw IOException("PubMed answered with ${root.tagName} instead of records: $said")
+    }
     return root.children("PubmedArticle").map(::article) + root.children("PubmedBookArticle").map(::book)
 }
 
@@ -193,7 +201,7 @@ private fun book(e: Element): Study {
             ?.joinToString("\n\n") { it.text() }?.ifEmpty { null },
         journal = doc.path("Book", "BookTitle")?.text(),
         published = doc.path("Book", "PubDate")?.let(::date),
-        types = doc.child("PublicationType")?.let { listOf(it.text()) } ?: listOf("Book Chapter"),
+        types = doc.children("PublicationType").map { it.text() }.ifEmpty { listOf("Book Chapter") },
         mesh = emptyList(),
     )
 }

@@ -181,4 +181,41 @@ class CommandTest {
         assertTrue("Last run failed:" in runWith("stream", "list").stdout)
         assertEquals(1, runWith("studies", "--everything", "--keep").stdout.lines().count { it.startsWith("#") })
     }
+
+    @Test
+    fun `a stream PubMed finds nothing for, a taken or garbled name, are refused before anything is stored`() {
+        fake.records = emptyList()
+        val none = runWith("stream", "add", "inventium")
+        assertEquals(1, none.statusCode)
+        assertTrue("not added" in none.stderr, none.stderr)
+        assertEquals(0, runWith("stream", "add", "inventium", "--anyway").statusCode)
+
+        val asked = fake.asked.size
+        assertEquals(1, runWith("stream", "add", "inventium").statusCode)
+        assertEquals(asked, fake.asked.size, "a taken name is refused before PubMed is asked")
+
+        val garbled = runWith("stream", "add", "inventi\uFFFDm")
+        assertEquals(1, garbled.statusCode)
+        assertTrue("garbled" in garbled.stderr, garbled.stderr)
+        assertEquals(1, runWith("stream", "add", "x", "inventi\uFFFDm").statusCode)
+        assertEquals(1, runWith("stream", "list").stdout.lines().count { it.startsWith("inventium:") })
+    }
+
+    @Test
+    fun `a stream is corrected`() {
+        runWith("stream", "add", "inventium")
+        assertEquals(1, runWith("stream", "correct", "inventium").statusCode)
+        val out = runWith("stream", "correct", "inventium", "--name", "fictolin", "--search", "fictolin")
+        assertEquals(0, out.statusCode, out.output)
+        assertTrue(runWith("stream", "list").stdout.startsWith("fictolin: 0 studies"))
+    }
+
+    @Test
+    fun `who paid for a study is not shown as its kind`() {
+        val types = listOf("Journal Article", "Research Support, Non-U.S. Gov't", "Review")
+        fake.records = listOf(Record("21", types = types))
+        runWith("stream", "add", "inventium")
+        runWith("stream", "fetch")
+        assertTrue(runWith("studies", "--everything").stdout.startsWith("#1  review  "))
+    }
 }

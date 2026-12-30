@@ -30,16 +30,26 @@ class FakePubMed(var records: List<Record>) : Http {
     /** Statuses to answer with, one per request, before answering normally. */
     val failures = ArrayDeque<Int>()
 
+    /** The body of those failed answers. */
+    var failureBody = "busy"
+
+    /** Requests that fail before any answer, as a lost connection does. */
+    var unreachable = 0
+
     /** PMIDs that a search lists but a fetch leaves out. */
     var withheld = emptySet<String>()
 
     private val listings = mutableMapOf<String, List<Record>>()
 
-    fun pubMed() = PubMed(this, pause = {})
+    fun pubMed(apiKey: String? = null) = PubMed(this, apiKey = apiKey, pause = {})
 
     override suspend fun get(url: String): Answer {
         asked += url
-        failures.removeFirstOrNull()?.let { return Answer(it, "busy") }
+        if (unreachable > 0) {
+            unreachable--
+            throw java.io.IOException()
+        }
+        failures.removeFirstOrNull()?.let { return Answer(it, failureBody) }
         val uri = URI(url)
         val params = uri.rawQuery.split("&").associate {
             val (k, v) = it.split("=", limit = 2)

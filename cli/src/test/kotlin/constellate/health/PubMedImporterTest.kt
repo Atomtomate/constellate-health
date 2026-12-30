@@ -142,4 +142,30 @@ class PubMedImporterTest {
         // What came before the failure came, twice.
         assertEquals(listOf("1001", "1003", "1001", "1003"), came)
     }
+
+    @Test
+    fun `a refused API key is said so, and never repeated`() = runTest {
+        val fake = FakePubMed(records(1))
+        fake.failures.add(400)
+        fake.failureBody = """{"error":"API key invalid","api-key":"invented-key-123","type":"invalid"}"""
+        val importer = PubMedImporter(fake.pubMed(apiKey = "invented-key-123"))
+        val failure = assertFailsWith<IOException> { importer.import(search).toList() }
+        assertEquals("NCBI refused the API key in NCBI_API_KEY (answer 400)", failure.message)
+    }
+
+    @Test
+    fun `a lost connection is named, and tried again`() = runTest {
+        val fake = FakePubMed(records(1))
+        fake.unreachable = 1
+        assertEquals(1, importer(fake).import(search).toList().size)
+        fake.unreachable = 4
+        val failure = assertFailsWith<IOException> { importer(fake).import(search).toList() }
+        assertEquals("PubMed could not be reached (IOException)", failure.message)
+    }
+
+    @Test
+    fun `an answer that holds no records is a failure, not an empty result`() {
+        val error = "<eFetchResult><ERROR>Unable to obtain query #1</ERROR></eFetchResult>"
+        assertFailsWith<IOException> { studiesIn(error) }
+    }
 }

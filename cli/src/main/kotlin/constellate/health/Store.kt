@@ -304,7 +304,7 @@ class Store private constructor(internal val conn: Connection) : AutoCloseable {
          * Java turns letters it cannot read in a non-UTF-8 locale into U+FFFD. Stored, they would
          * be lost for good, so such text is refused.
          */
-        private fun readable(value: String): String {
+        internal fun readable(value: String): String {
             if ('\uFFFD' in value) {
                 throw StoreError(
                     "Some letters arrived garbled, so nothing was stored: the terminal's locale is " +

@@ -14,8 +14,8 @@ in here".
 |---|---|---|
 | 1 | A database of the owner's supplements | **now**: the plan, kept by `supp` |
 | 1.1 | Scientific facts about each one | later |
-| 1.2 | Routine automatic searches for new evidence (PubMed, examine.com and the like) | **now**: a stream per supplement, PubMed first (the owner, 2026-12-30) |
-| 1.3 | The evidence presented in an accessible form | **now, first form**: `supp studies` in the terminal |
+| 1.2 | Routine automatic searches for new evidence (PubMed, examine.com and the like) | **now**: a stream per supplement (the owner, 2026-12-30); PubMed first (the session's proposal) |
+| 1.3 | The evidence presented in an accessible form | **now, first form**: `supp studies` in the terminal (the session's proposal) |
 | 2 | Tracking health numbers (Google Fit or similar) | later |
 | 3 | Maybe medical files | maybe later |
 
@@ -56,11 +56,14 @@ What Health holds and leaves to the others: [`ROLE.md`](ROLE.md).
  supp studies [NAME] [--everything] [--all] [--keep]   what you have not read yet, strongest first
  supp study 12                                         one study with its abstract
  supp stream list                                      the streams, their counts and last runs
+ supp stream correct NAME [--name …] [--search …]       a mistake in a stream; a new search is fetched whole
 ```
 
 | Rule | Why |
 |---|---|
 | SEARCH is what you would type into PubMed, or its search page's address. PubMed's side filters are refused: put them into the search | They are not part of the search's address, so they would be lost |
+| A search PubMed finds nothing for is not added, unless `--anyway` | It is most likely mistyped |
+| Listing studies marks them read, in every stream; `--keep` leaves them unread, `--all` shows read ones too | "What is new" means new to you |
 | Every study the search finds is kept; `supp studies` shows meta-analyses, systematic reviews and randomised trials, `--everything` the rest | PubMed adds a study's kinds weeks after the study; filtering when you read misses none |
 | A study retracted later is shown again, marked RETRACTED | You may have read it before |
 | A run that fails keeps what came and says why in `supp stream list`; the next run asks for the same again | Nothing is lost, nothing counted twice |
