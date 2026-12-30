@@ -58,7 +58,7 @@ class StoreError(message: String) : Exception(message)
  * The supplements, in one SQLite file. Ids come from AUTOINCREMENT, so an id is never given out
  * twice, and nothing here deletes a row.
  */
-class Store private constructor(private val conn: Connection) : AutoCloseable {
+class Store private constructor(internal val conn: Connection) : AutoCloseable {
 
     fun add(new: NewSupplement): Supplement {
         val row = Supplement(
@@ -159,9 +159,13 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
     )
 
     companion object {
-        /** The schema, one step per version; `PRAGMA user_version` says how many have run. */
+        /**
+         * The schema, one step per version, each step its statements; `PRAGMA user_version` says
+         * how many steps have run.
+         */
         private val MIGRATIONS = listOf(
-            """
+            listOf(
+                """
             CREATE TABLE supplement (
                 id     INTEGER PRIMARY KEY AUTOINCREMENT,
                 name   TEXT NOT NULL,
@@ -173,6 +177,49 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
                 why    TEXT
             )
             """,
+            ),
+            // The investigation streams: a stream is a standing search; a study is kept once,
+            // however many streams find it.
+            listOf(
+                """
+                CREATE TABLE stream (
+                    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name         TEXT NOT NULL UNIQUE,
+                    search       TEXT NOT NULL,
+                    created      TEXT NOT NULL,
+                    checkpoint   TEXT,
+                    last_run     TEXT,
+                    last_failure TEXT
+                )
+                """,
+                """
+                CREATE TABLE study (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    uri        TEXT NOT NULL UNIQUE,
+                    pmid       TEXT NOT NULL,
+                    doi        TEXT,
+                    title      TEXT NOT NULL,
+                    abstract   TEXT,
+                    journal    TEXT,
+                    published  TEXT,
+                    types      TEXT NOT NULL,
+                    mesh       TEXT NOT NULL,
+                    pmcid      TEXT,
+                    first_seen TEXT NOT NULL,
+                    changed    TEXT
+                )
+                """,
+                """
+                CREATE TABLE stream_study (
+                    stream_id      INTEGER NOT NULL REFERENCES stream (id),
+                    study_id       INTEGER NOT NULL REFERENCES study (id),
+                    first_seen     TEXT NOT NULL,
+                    read           TEXT,
+                    not_seen_since TEXT,
+                    PRIMARY KEY (stream_id, study_id)
+                )
+                """,
+            ),
         )
 
         fun open(path: Path): Store {
@@ -218,7 +265,7 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
                 conn.autoCommit = false
                 try {
                     conn.createStatement().use { st ->
-                        st.executeUpdate(MIGRATIONS[step])
+                        MIGRATIONS[step].forEach { st.executeUpdate(it) }
                         st.executeUpdate("PRAGMA user_version = ${step + 1}")
                     }
                     conn.commit()
@@ -258,7 +305,7 @@ class Store private constructor(private val conn: Connection) : AutoCloseable {
          * Java turns letters it cannot read in a non-UTF-8 locale into U+FFFD. Stored, they would
          * be lost for good, so such text is refused.
          */
-        private fun readable(value: String): String {
+        internal fun readable(value: String): String {
             if ('\uFFFD' in value) {
                 throw StoreError(
                     "Some letters arrived garbled, so nothing was stored: the terminal's locale is " +
