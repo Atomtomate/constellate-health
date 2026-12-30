@@ -42,8 +42,8 @@ data class Study(
 }
 
 /**
- * An importer that can narrow an address to what its source added or changed lately. Health's own,
- * until a second app needs it (agreed with the framework's coordinator, 2026-12-30).
+ * An importer that can narrow an address to what its source added or changed lately. Health's own:
+ * the framework's importer stays as it is (the owner, 2026-12-30).
  */
 interface Narrows {
     /**

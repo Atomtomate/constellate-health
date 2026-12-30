@@ -51,6 +51,8 @@ One line each, dated.
 - Bringing studies in is an instance of the framework's importer, and the shared importer is kept
   as coherent as possible for every app, worked out with the framework's and Music's sessions (the
   owner, 2026-12-30).
+- "Only what is new" (`Narrows.since`) stays in Health; the framework's importer gets clearer wording
+  only, with no change to its signatures (the owner, 2026-12-30).
 
 Worked out by the first session (2026-12-27), for the owner to confirm or correct:
 
@@ -67,8 +69,6 @@ Worked out by the session of 2026-12-30, for the owner to confirm or correct:
 - Every study a search finds is kept. Meta-analyses, systematic reviews and randomised trials are
   shown by default, retracted studies always, the rest with `--everything`.
 - They are shown in the terminal first, by `supp studies`.
-- "Only what is new" (`Narrows.since`) is Health's own until a second app needs it; the framework's
-  coordinator and this session recommend so to the owner, who decides.
 - A request to NCBI names the tool `constellate-health` and nobody's email. An API key may come from
   `NCBI_API_KEY` on the server.
 

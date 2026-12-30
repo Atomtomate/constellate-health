@@ -70,7 +70,7 @@ What Health holds and leaves to the others: [`ROLE.md`](ROLE.md).
 | A whole run (`--whole`) marks what the search no longer finds; nothing is deleted | Only a whole search can tell |
 
 `PubMedImporter` is an instance of the framework's `Importer`. "Only what is new" is Health's own
-`Narrows`, until another app needs it.
+`Narrows`; the framework's importer stays as it is (the owner, 2026-12-30).
 
 | Rule | Why |
 |---|---|

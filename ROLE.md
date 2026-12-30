@@ -61,5 +61,5 @@ Follows the shared design up to change 4.
 - Whether Sports is folded into Health.
 - Whether a supplement is a thing others point to, and so gets a permanent id.
 - What Health would ever offer over the exchange, since all of it is personal.
-- Whether "only what is new" (`Narrows.since`) moves into the framework's `Importer`: for the
-  owner, with the framework's coordinator.
+- Whether "only what is new" (`Narrows.since`) moves into the framework's `Importer` once a second
+  app needs it. For now it stays in Health (the owner, 2026-12-30).
