@@ -149,7 +149,8 @@ class CommandTest {
         val studies = runWith("studies").stdout
         assertTrue(studies.startsWith("#1  meta-analysis  Inventium against nothing\n"), studies)
         assertTrue("https://pubmed.ncbi.nlm.nih.gov/11/" in studies, studies)
-        assertEquals("Nothing unread of the strongest kinds. --everything shows the rest.\n", runWith("studies").stdout)
+        val none = "Nothing unread among meta-analyses, reviews and trials. --everything shows the rest.\n"
+        assertEquals(none, runWith("studies").stdout)
         assertTrue(runWith("studies", "--everything").stdout.startsWith("#2  article  Inventium in invented mice"))
 
         val one = runWith("study", "1").stdout

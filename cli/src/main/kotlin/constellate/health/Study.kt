@@ -8,7 +8,10 @@ import java.time.Instant
  * PubMed last touched the record is left out, so a record that NLM only re-files stays equal.
  */
 data class Study(
-    /** The study's page on PubMed: its one lasting address. A DOI is never used for it. */
+    /**
+     * The study's page on PubMed, its address there; PubMed keeps a PMID for good. A DOI is never
+     * used for it.
+     */
     override val uri: String,
     val pmid: String,
     val doi: String?,
@@ -29,13 +32,16 @@ data class Study(
 ) : Item {
     val retracted: Boolean get() = RETRACTED in types
 
-    /** The strongest kind of evidence the study is, 1 strongest; null for any other kind. */
+    /**
+     * Where its kind of study comes in the reading order, 1 first; null for any other kind. The kind
+     * says nothing about the study's quality.
+     */
     val evidence: Int? get() = STRONG.entries.firstOrNull { it.key in types }?.value
 
     companion object {
         const val RETRACTED = "Retracted Publication"
 
-        /** The kinds shown by default, by strength. */
+        /** The kinds shown by default, in reading order. */
         val STRONG = linkedMapOf(
             "Meta-Analysis" to 1,
             "Systematic Review" to 1,

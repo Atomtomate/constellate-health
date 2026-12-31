@@ -168,8 +168,9 @@ internal class StudiesCommand(setting: () -> Setting) : CliktCommand(name = "stu
     private val keep by option("--keep", help = "Leave them unread").flag()
 
     override fun help(context: Context) =
-        "The studies you have not read yet, strongest evidence first: meta-analyses and systematic reviews, then " +
-            "randomised trials. Retracted ones are always shown. Listed means read, unless --keep."
+        "The studies you have not read yet: meta-analyses and systematic reviews first, then randomised trials. " +
+            "The order is by kind of study and says nothing about its quality. Retracted ones are always shown. " +
+            "Listed means read, unless --keep."
 
     override fun run() {
         val rows = setting.withStore { store ->
@@ -177,7 +178,7 @@ internal class StudiesCommand(setting: () -> Setting) : CliktCommand(name = "stu
             store.studies(stream, all, everything).also { if (!keep) store.markRead(it.map(Seen::id), setting.now()) }
         }
         if (rows.isEmpty()) {
-            val rest = if (everything) "" else " of the strongest kinds. --everything shows the rest"
+            val rest = if (everything) "" else " among meta-analyses, reviews and trials. --everything shows the rest"
             echo("Nothing unread$rest.")
             return
         }
